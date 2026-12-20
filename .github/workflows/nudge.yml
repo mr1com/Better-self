@@ -1,0 +1,43 @@
+name: Better self nudge
+on:
+  schedule:
+    # UTC times: 05:00, 10:00, 15:00 = 10:00, 15:00, 20:00 in Pakistan
+    - cron: '0 5,10,15 * * *'
+  workflow_dispatch:
+jobs:
+  nudge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Send a random hook
+        env:
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
+        run: |
+          mkdir p && cd p && npm init -y >/dev/null && npm i web-push >/dev/null
+          cat > send.js <<'EOF'
+          const wp = require('web-push');
+          const c = JSON.parse(process.env.PUSH_CONFIG);
+          const [owner, name] = process.env.GITHUB_REPOSITORY.split('/');
+          const url = `https://${owner}.github.io/${name}/`;
+          const M = [
+            "🧠 There are cards in your feed you haven't seen yet. 30 seconds?",
+            "🔥 Your streak is waiting. One card keeps it alive.",
+            "Come here, babe. Let's get a little smarter together 😏",
+            "🎁 Something new landed in Better self. Come see it.",
+            "Can you still explain the last thing you learned? Test yourself.",
+            "⚡ 5 cards, 3 minutes. You'll be ahead of everyone still scrolling reels.",
+            "Doomscroll or level up? Your call. Better self is open.",
+            "🕵️ A new attack flow is waiting. Watch how it works.",
+            "You missed a quiz question last time. Ready for revenge?",
+            "Future you is watching. Give them one good session today.",
+            "🧮 Quick brain warm-up: a mental math drill is waiting.",
+            "📰 Fresh news in your fields. Two minutes and you're caught up."
+          ];
+          wp.setVapidDetails(url, c.pub, c.priv);
+          wp.sendNotification(c.sub, JSON.stringify({ title: 'Better self', body: M[Math.floor(Math.random() * M.length)], url }), { TTL: 3600 })
+            .then(() => console.log('sent'))
+            .catch(e => { console.error('Push failed', e.statusCode, e.body); process.exit(1); });
+          EOF
+          node send.js
